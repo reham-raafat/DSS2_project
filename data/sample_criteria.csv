@@ -1,0 +1,7 @@
+Criterion,Weight,Type
+Monthly Rent (EGP thousand),25,Cost
+Daily Foot Traffic,25,Benefit
+Competitors Nearby,15,Cost
+Area Income Level (1-10),15,Benefit
+Accessibility & Parking (1-10),10,Benefit
+Distance to Warehouse (km),10,Cost
