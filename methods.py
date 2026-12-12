@@ -41,6 +41,8 @@ def clean_inputs(criteria, matrix):
     values = mat[names].apply(pd.to_numeric, errors="coerce")
     if values.isna().any().any():
         return None, ["The data table has empty or non-numeric cells."]
+    if (values < 0).any().any():
+        return None, ["Negative values are not allowed. Use zero or higher numbers in the data table."]
     values.index = mat["Location"]
 
     w = weights.to_numpy(dtype=float)
@@ -96,3 +98,30 @@ def topsis(values, weights, types):
         "closeness": closeness,
         "rank": closeness.rank(ascending=False, method="min").astype(int),
     }
+
+
+def recommend(dm, tp):
+    """Final choice: best average rank of the two techniques, TOPSIS rank breaks ties."""
+    table = pd.DataFrame({"avg": (dm["rank"] + tp["rank"]) / 2, "topsis": tp["rank"]})
+    return table.sort_values(["avg", "topsis"]).index[0]
+
+
+def sensitivity(values, weights, types, change=0.5):
+    """Change each weight by -change and +change (others re-normalized) and see who wins."""
+    rows = []
+    pct = int(change * 100)
+    for i, name in enumerate(values.columns):
+        for label, factor in ((f"-{pct}%", 1 - change), (f"+{pct}%", 1 + change)):
+            w = weights.copy()
+            w[i] = w[i] * factor
+            w = w / w.sum()
+            dm = decision_matrix(values, w, types)
+            tp = topsis(values, w, types)
+            rows.append({
+                "Criterion": name,
+                "Weight change": label,
+                "Decision Matrix winner": dm["total"].idxmax(),
+                "TOPSIS winner": tp["closeness"].idxmax(),
+                "Recommendation": recommend(dm, tp),
+            })
+    return pd.DataFrame(rows)

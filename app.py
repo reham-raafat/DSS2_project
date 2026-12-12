@@ -200,7 +200,8 @@ with tab_d:
     k1.metric("Decision Matrix winner", top_dm, f"{dm['total'].max():.2f} / 10")
     k2.metric("TOPSIS winner", top_tp, f"{tp['closeness'].max():.3f} closeness")
     rank_corr = dm["rank"].corr(tp["rank"])
-    k3.metric("Rank agreement", f"{rank_corr:.2f}", "1 = identical rankings", delta_color="off")
+    rank_text = "n/a" if pd.isna(rank_corr) else f"{rank_corr:.2f}"
+    k3.metric("Rank agreement", rank_text, "1 = identical rankings", delta_color="off")
 
     st.subheader("Ranking of alternatives")
     st.dataframe(results.round(3))
@@ -220,6 +221,22 @@ with tab_d:
     w_df = pd.DataFrame({"Criterion": values.columns, "Weight %": weights * 100})
     st.plotly_chart(px.bar(w_df, x="Criterion", y="Weight %", template="plotly_dark",
                            title="Criteria weights (normalized)"))
+
+    st.subheader("Sensitivity analysis")
+    st.caption(
+        "Each criterion's weight is decreased and increased by 50% (the other weights are "
+        "re-normalized). Does the recommendation change?"
+    )
+    sens = methods.sensitivity(values, weights, types)
+    changed = int((sens["Recommendation"] != final).sum())
+    if changed == 0:
+        st.success(f"The recommendation ({final}) stays the same in all {len(sens)} tested scenarios, so it is stable.")
+    else:
+        st.warning(
+            f"The recommendation changes in {changed} of {len(sens)} scenarios, "
+            "so the decision is sensitive to the weights. Check them carefully with the team."
+        )
+    st.dataframe(sens, hide_index=True)
 
     st.subheader("Why this location?")
     strengths = dm["weighted"].loc[final].sort_values(ascending=False).head(2).index.tolist()
